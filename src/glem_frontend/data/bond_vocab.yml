@@ -1,0 +1,8 @@
+elements:
+  UNSPECIFIED: 1
+  SINGLE: 2
+  DOUBLE: 3
+  TRIPLE: 4
+  AROMATIC: 5
+special_tokens:
+  <UNK>: 0

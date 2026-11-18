@@ -1,0 +1,53 @@
+[build-system]
+requires = ["setuptools==79.0.1", "wheel==0.45.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "glem-inference"
+version = "0.2.0"
+description = "GLEM-L and GLEM-X molecular embeddings with bundled frozen weights"
+readme = "README.md"
+requires-python = ">=3.10,<3.11"
+license-files = ["NOTICE", "LICENSE-APACHE-2.0.txt"]
+dependencies = [
+  "torch==2.8.0",
+  "rdkit==2024.3.5",
+  "numpy==1.26.4",
+  "networkx==3.4.2",
+  "PyYAML==6.0.3",
+]
+
+[project.optional-dependencies]
+glemx = [
+  "gmol-base==0.1.0b5",
+  "nurikit==0.1.0b3",
+  "gemmi==0.7.5",
+  "scipy==1.15.3",
+  "pandas==2.3.3",
+  "pydantic==2.11.10",
+  "pydantic-core==2.33.2",
+  "annotated-types==0.7.0",
+  "typing-inspection==0.4.2",
+  "typing-extensions==4.15.0",
+  "tqdm==4.67.3",
+  "python-dateutil==2.9.0",
+  "pytz==2026.1.post1",
+  "tzdata==2025.3",
+  "six==1.17.0",
+]
+
+[project.scripts]
+glem-embed = "glem_l.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["glem_l*", "glem_frontend*", "glem_x*"]
+namespaces = false
+
+[tool.setuptools.package-data]
+glem_l = ["artifacts/*.pt", "artifacts/*.json"]
+glem_frontend = ["data/*.yml"]
+glem_x = ["artifacts/*.pt", "artifacts/*.json", "data/*.json.gz"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,62 @@
+{
+  "description": "Frozen GLEM-X head float32 inference network with embedded weights: covalent inter-molecular bond Linear(15->256) and the context graph network (6 equivariant blocks, hidden 768, output 512). It runs after the GLEM-L network file of the glem_l package.",
+  "torchscript": {
+    "name": "glemx_head_network.pt",
+    "format": "TorchScript (torch.jit)",
+    "bytes": 332012371,
+    "sha256": "64249da63222ae0f9c549e22e091eaf8484d5f214c5f2e951f1a8ef78c454b26",
+    "saved_with_torch": "2.8.0+cu129",
+    "load": "torch.jit.load(path, map_location=device); call inside torch.no_grad() and torch.jit.optimized_execution(False); inputs positionally in input_names order",
+    "input_names": ["x", "pos", "edge_index", "edge_attr", "batch", "cov_feat", "cov_ptr", "cov_rows"],
+    "inputs": [
+      {"name": "x", "dtype": "float32", "shape": ["N", 512], "meaning": "node features: GLEM-L atom and fragment vectors, molecule node 0"},
+      {"name": "pos", "dtype": "float32", "shape": ["N", 3], "meaning": "node coordinates centred per complex on the target ligand's atom centroid"},
+      {"name": "edge_index", "dtype": "int64", "shape": [2, "E"], "meaning": "directed edges: member graph edges, then covalent bond pairs, then nearest-atom pairs, per complex"},
+      {"name": "edge_attr", "dtype": "float32", "shape": ["E", 256], "meaning": "GLEM-L bond pair vectors on bond edges, 0 elsewhere; covalent rows are overwritten by the file"},
+      {"name": "batch", "dtype": "int64", "shape": ["N"], "meaning": "complex index of each node"},
+      {"name": "cov_feat", "dtype": "float32", "shape": ["K", 15], "meaning": "3-D bond features of covalent inter-molecular bonds"},
+      {"name": "cov_ptr", "dtype": "int64", "shape": ["B+1"], "meaning": "offsets of each complex's bonds in cov_feat"},
+      {"name": "cov_rows", "dtype": "int64", "shape": ["2K"], "meaning": "edge_attr rows that receive each bond's Linear output, two per bond"}
+    ],
+    "output_names": ["node_emb", "edge_emb", "node_coord"],
+    "outputs": [
+      {"name": "node_emb", "dtype": "float32", "shape": ["N", 512]},
+      {"name": "edge_emb", "dtype": "float32", "shape": ["E", 512]},
+      {"name": "node_coord", "dtype": "float32", "shape": ["N", 3]}
+    ],
+    "requires_glem_l_network_sha256": "4d73b8cd4d507503107262d5267e2dee9a46a3b950b62529e4ce2ea41df40d80"
+  },
+  "ccd": {
+    "name": "components.json.gz",
+    "bytes": 23249587,
+    "sha256": "5563a92ba96eb8a8e7baaaeefe7a90a1f9f4663254b8254dc9c39b9450f534e8",
+    "content": "wwPDB Chemical Component Dictionary (CCD), as gzipped JSON in the gmol-base ChemComp schema (read with gmol.base.data.mmcif.input.load_ccd_dict_json)",
+    "entries": 50515,
+    "newest_component_initial_date": "2026-06-14",
+    "file_written": "2026-06-24 (gzip header time)",
+    "source": "https://www.wwpdb.org/data/ccd",
+    "license": "CC0 1.0 Universal (wwPDB usage policy)"
+  },
+  "provenance": {
+    "checkpoint_file_name": "ckpt-epoch=137-total_valid_loss=0.238880.ckpt",
+    "checkpoint_sha256": "87bf71b7d2e97e0a7cf6fb1e499ff3d90eee5d30e62e47badd061526b71fe68c",
+    "epoch": 137,
+    "global_step": 278484,
+    "state_dict_prefixes_used": ["embedder.head.", "embedder.inter_mol_covalent_bond_embedder."],
+    "glem_l_weights_in_checkpoint": "embedder.embedder.* equals the epoch-999 GLEM-L weights of the glem_l network file, bit for bit",
+    "code_commit": "9dabb2ed221a92d6f9c43f851d9254e28233b873",
+    "torch_version": "2.8.0+cu129",
+    "python_version": "3.10.20",
+    "build_date": "2026-11-17",
+    "head_config": {
+      "input_node_dim": 512,
+      "input_edge_dim": 256,
+      "hidden_dim": 768,
+      "output_dim": 512,
+      "num_layers": 6,
+      "attention": true,
+      "coord_update": true
+    },
+    "parameters": {"context_head": 82970638, "covalent_linear": 4096, "total": 82974734}
+  }
+}

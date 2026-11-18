@@ -1,0 +1,5 @@
+*.pt binary
+*.npy binary
+*.gz binary
+src/glem_l/artifacts/*.pt filter=lfs diff=lfs merge=lfs -text
+src/glem_x/artifacts/*.pt filter=lfs diff=lfs merge=lfs -text
