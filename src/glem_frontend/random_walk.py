@@ -1,5 +1,3 @@
-"""Random-walk positional encoding of a graph, in plain torch."""
-
 import torch
 from torch import Tensor
 
@@ -7,11 +5,6 @@ from .graph import HierGraph
 
 
 def random_walk_pe(edge_index: Tensor, num_nodes: int, walk_length: int) -> Tensor:
-    """Return-probabilities of a random walk after 1..walk_length steps, per node.
-
-    Follows the dense code path of torch_geometric 2.7.0 AddRandomWalkPE
-    operation for operation. Shape (num_nodes, walk_length), float32.
-    """
     row, col = edge_index
 
     value = torch.ones(edge_index.shape[1], dtype=torch.float32, device=row.device)
@@ -36,7 +29,6 @@ def random_walk_pe(edge_index: Tensor, num_nodes: int, walk_length: int) -> Tens
 
 
 class RandomWalkPE:
-    """Graph transform that stores the random-walk encoding in graph.pos_enc."""
 
     def __init__(self, walk_length: int = 20):
         self.walk_length = walk_length

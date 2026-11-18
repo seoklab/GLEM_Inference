@@ -1,5 +1,3 @@
-"""Embed two molecules on CPU using the installed package."""
-
 from glem_l import load_embedder
 
 embedder = load_embedder()

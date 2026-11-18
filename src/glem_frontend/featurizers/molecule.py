@@ -1,5 +1,3 @@
-"""Molecule-level featurizers for the 2-D and the 3-D graph."""
-
 import torch
 from rdkit import Chem
 
@@ -10,7 +8,6 @@ __all__ = ["BaselineMolFeaturizer", "Mol3DFeaturizer"]
 
 
 class BaselineMolFeaturizer(AbstractMolFeaturizer):
-    """No descriptors; the molecule node of the 2-D graph sits at the origin."""
 
     def features(self, mol: Chem.Mol):
         return MolFeatures(
@@ -22,7 +19,6 @@ class BaselineMolFeaturizer(AbstractMolFeaturizer):
 
 
 class Mol3DFeaturizer(AbstractMolFeaturizer):
-    """Named physicochemical descriptors; position is the mean atom position."""
 
     def __init__(self, props_list: list[str]):
         self.descriptors = []

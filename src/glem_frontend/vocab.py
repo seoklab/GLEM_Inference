@@ -1,5 +1,3 @@
-"""Atom, bond and fragment vocabularies read from YAML files."""
-
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -9,7 +7,6 @@ from rdkit.Chem import BondType
 
 @dataclass
 class AtomVocab:
-    """Maps an atomic number to a label; unlisted elements map to <UNK>."""
 
     special_tokens: dict[str, int]
     elements: dict[int, int]
@@ -34,7 +31,6 @@ class AtomVocab:
 
 @dataclass
 class BondVocab:
-    """Maps an RDKit bond type to a label; unlisted types map to <UNK>."""
 
     special_tokens: dict[str, int]
     elements: dict[BondType, int]
@@ -63,7 +59,6 @@ class BondVocab:
 
 @dataclass
 class FragmentVocab:
-    """Maps a fragment SMILES to a label; label 0 is padding, the last is <UNK>."""
 
     special_tokens: dict[str, int]
     fragments: dict[str, int]
@@ -89,7 +84,6 @@ class FragmentVocab:
 
     @classmethod
     def load(cls, path: Path) -> "FragmentVocab":
-        """Read a YAML file holding either the two dicts or a plain fragment list."""
         with open(path) as f:
             data = yaml.safe_load(f)
 

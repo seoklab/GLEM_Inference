@@ -1,9 +1,3 @@
-"""Names, dtypes and shapes of the flat tensors exchanged with the GLEM-L network.
-
-The network takes 36 input tensors and returns 9 output tensors. This module
-holds their order and layout and a checker; it contains no network code.
-"""
-
 from __future__ import annotations
 
 from collections import OrderedDict
@@ -11,10 +5,8 @@ from typing import Mapping
 
 from torch import Tensor
 
-# Per-graph tensors, in the order they appear in the flat inputs.
 GRAPH_FIELDS = ("x", "edge_index", "edge_attr", "pos", "pos_enc", "batch")
 
-# Index tensors that follow the two graphs and the descriptor tensor.
 META_TENSOR_FIELDS = (
     "frag_label_idxs",
     "frag_labels",
@@ -41,7 +33,6 @@ META_TENSOR_FIELDS = (
     "inter_group_fj",
 )
 
-# Dimension symbols used in INPUT_SPEC and OUTPUT_SPEC. Integers are fixed feature sizes.
 DIM_SYMBOLS = OrderedDict(
     [
         ("B", "number of molecules in the batch"),
@@ -60,7 +51,6 @@ DIM_SYMBOLS = OrderedDict(
     ]
 )
 
-# name -> (dtype, shape). The order is the positional order of the network call.
 INPUT_SPEC = OrderedDict(
     [
         ("g2d_x", ("float32", ("N", 546))),
@@ -127,11 +117,6 @@ assert INPUT_NAMES == tuple(
 
 
 def bind_dims(flat: Mapping[str, Tensor], spec=None) -> "OrderedDict[str, int]":
-    """Check names, dtypes and shapes against the spec; return the value of each symbol.
-
-    Raises ValueError on the first disagreement. spec defaults to INPUT_SPEC;
-    pass OUTPUT_SPEC to check outputs.
-    """
     spec = INPUT_SPEC if spec is None else spec
     if tuple(flat.keys()) != tuple(spec.keys()):
         raise ValueError(
@@ -162,12 +147,10 @@ def bind_dims(flat: Mapping[str, Tensor], spec=None) -> "OrderedDict[str, int]":
 
 
 def to_device(flat: Mapping[str, Tensor], device) -> "OrderedDict[str, Tensor]":
-    """Copy of a flat dict with every tensor moved to device."""
     return OrderedDict((k, v.to(device)) for k, v in flat.items())
 
 
 def describe(flat: Mapping[str, Tensor]) -> str:
-    """One line per tensor: name, dtype, shape."""
     return "\n".join(
         f"{name:26s} {str(t.dtype).replace('torch.', ''):8s} {tuple(t.shape)}"
         for name, t in flat.items()

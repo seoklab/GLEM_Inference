@@ -1,11 +1,3 @@
-"""GLEM-X forward glue: two GLEM-L calls, the complex graph, the head call and the output views.
-
-Complexes are featurized per member with glem_frontend. One GLEM-L call
-embeds every context member of the batch and one embeds every target; their
-outputs become node and bond features of one graph per complex, which the
-head network refines. Only indexing and copying happens here.
-"""
-
 from __future__ import annotations
 
 from collections import OrderedDict
@@ -28,11 +20,6 @@ VIEWS = ("mol", "atom", "frag", "hierarchical", "raw")
 
 @dataclass
 class PreparedComplex:
-    """Featurized members of one complex (target first) and its inter-molecular links.
-
-    inter_bonds holds ((member, atom), (member, atom), 15-value feature);
-    inter_graph_edges holds ((0, target atom), (member, atom)) nearest-atom links.
-    """
 
     molecules: list[PreparedMolecule]
     unresolved_atom_idxs: list[list[int]]
@@ -49,7 +36,6 @@ class PreparedComplex:
 
 @dataclass
 class HierTensor:
-    """Node values as one tensor and split per complex and member: atom, frag and mol [C, M, n, D]."""
 
     node: Tensor
     atom: Tensor
@@ -59,12 +45,6 @@ class HierTensor:
 
 @dataclass
 class GlemXRawOutput:
-    """All GLEM-X outputs of one batch.
-
-    complex_graph is the head input; its covalent-bond rows of edge_attr are
-    zero because the head file fills them. glem_l_calls holds, per GLEM-L
-    call, its role, descriptor input, hidden fragment nodes and nine outputs.
-    """
 
     node_emb: HierTensor
     node_coord: HierTensor
@@ -83,7 +63,6 @@ class GlemXRawOutput:
 
 
 def _clone_graph(graph: HierGraph) -> HierGraph:
-    """Deep copy of a molecule graph."""
     return HierGraph(
         x=graph.x.clone(),
         edge_index=graph.edge_index.clone(),
@@ -94,11 +73,6 @@ def _clone_graph(graph: HierGraph) -> HierGraph:
 
 
 def hide_unresolved_atoms(graph_2d: HierGraph, graph_3d: HierGraph, molecule: PreparedMolecule, unresolved: list[int]) -> Tensor:
-    """Zero unresolved atoms and the fragments that contain them, in place; returns those fragment nodes.
-
-    Hidden nodes and the molecule node move to the centroid of the resolved
-    atoms, and 3-D bond features touching an unresolved atom are zeroed.
-    """
     md = molecule.metadata_3d
     unres = graph_3d.edge_index.new_tensor(unresolved)
     if unres.numel() == 0:
@@ -126,7 +100,6 @@ def glem_l_inputs(
     hidden_frag: Sequence[Tensor],
     zero_physichem: Sequence[bool],
 ) -> "OrderedDict[str, Tensor]":
-    """Flat GLEM-L inputs of one call, with chosen descriptor rows zeroed and hidden fragments labelled 0."""
     metadata = [m.metadata_3d for m in molecules]
     flat, _ = build_flat_inputs(list(graphs_2d), list(graphs_3d), metadata, metadata)
     rows = torch.tensor(list(zero_physichem), dtype=torch.bool)
@@ -138,7 +111,6 @@ def glem_l_inputs(
 
 
 def global_hidden_frag(graphs: Sequence[HierGraph], hidden_frag: Sequence[Tensor]) -> Tensor:
-    """Hidden fragment nodes renumbered from per-molecule to batch-wide node indices."""
     parts, offset = [], 0
     for graph, frag in zip(graphs, hidden_frag):
         parts.append(frag + offset)
@@ -147,7 +119,6 @@ def global_hidden_frag(graphs: Sequence[HierGraph], hidden_frag: Sequence[Tensor
 
 
 def graph_to_tensor_map(complex_len: list[int], num_atoms: list[int], num_frags: list[int]) -> Tensor:
-    """Per node of the batched complex graph: [node type 0/1/2, complex, member, local index]."""
     rows = []
     mol = 0
     for c, length in enumerate(complex_len):
@@ -161,7 +132,6 @@ def graph_to_tensor_map(complex_len: list[int], num_atoms: list[int], num_frags:
 
 
 def _per_member(node_t: Tensor, g2t: Tensor, node_type: int, num_complexes: int, max_members: int) -> Tensor:
-    """Scatter the nodes of one type into a zero-padded [C, M, n, D] tensor."""
     sel = (g2t[:, 0] == node_type).nonzero(as_tuple=True)[0]
     feat = node_t.shape[-1]
     if sel.numel() == 0:
@@ -173,7 +143,6 @@ def _per_member(node_t: Tensor, g2t: Tensor, node_type: int, num_complexes: int,
 
 
 def split_hier(node_t: Tensor, g2t: Tensor, num_complexes: int, max_members: int) -> HierTensor:
-    """Node tensor split into per-member atom, fragment and molecule tensors."""
     return HierTensor(
         node=node_t,
         atom=_per_member(node_t, g2t, 0, num_complexes, max_members),
@@ -183,11 +152,6 @@ def split_hier(node_t: Tensor, g2t: Tensor, num_complexes: int, max_members: int
 
 
 def select_view(raw: GlemXRawOutput, return_as: str = "mol") -> LigandEmbedding | GlemXRawOutput:
-    """Target-ligand view of a raw output: "mol", "atom", "frag", "hierarchical" or "raw".
-
-    Atom and fragment axes are padded to the largest member of the batch,
-    context included; atom_mask and frag_mask mark the target's own entries.
-    """
     if return_as == "raw":
         return raw
     if return_as not in VIEWS:
@@ -216,11 +180,6 @@ def select_view(raw: GlemXRawOutput, return_as: str = "mol") -> LigandEmbedding 
 
 
 def forward_complexes(complexes: Sequence[PreparedComplex], glem_l, head, device: torch.device) -> GlemXRawOutput:
-    """Run GLEM-X on a batch of prepared complexes and return every output.
-
-    glem_l takes the 36 flat GLEM-L inputs; head takes HEAD_INPUT_NAMES and
-    returns HEAD_OUTPUT_NAMES. Glue runs on CPU; outputs stay on device.
-    """
     if not complexes:
         raise ValueError("Cannot embed zero complexes.")
     molecules = [m for c in complexes for m in c.molecules]
@@ -361,7 +320,6 @@ def forward_complexes(complexes: Sequence[PreparedComplex], glem_l, head, device
 
 
 def merge_views(parts: Sequence[LigandEmbedding]) -> LigandEmbedding:
-    """Concatenate views of consecutive batches, zero-padding atom and fragment axes."""
     def cat(name):
         tensors = [getattr(p, name) for p in parts]
         if tensors[0] is None:

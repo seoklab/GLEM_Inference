@@ -1,15 +1,3 @@
-"""GLEM-L front end.
-
-Turns SMILES strings, structure files and RDKit Mol objects into the flat
-input tensors of the GLEM-L network, and the network's flat output tensors
-into molecule, atom and fragment embeddings. Contains no network code: the
-network is passed in as a callable (36 tensors in, 9 tensors out).
-
-    import glem_frontend as gf
-    emb = gf.embed_smiles(["CCO", "c1ccccc1"], network, return_as="atom")
-    emb.mol, emb.atom, emb.atom_mask
-"""
-
 from .batching import MolBatchInfo, build_flat_inputs
 from .contract import (
     INPUT_NAMES,
@@ -48,7 +36,7 @@ from .preparation import (
 )
 from .rdkit_utils import generate_conformer_seeded
 
-__version__ = "0.2.0"
+__version__ = "0.2.1"
 
 __all__ = [
     "INPUT_NAMES",

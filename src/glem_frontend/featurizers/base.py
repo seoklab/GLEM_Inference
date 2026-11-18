@@ -1,5 +1,3 @@
-"""Feature containers and featurizer interfaces."""
-
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 
@@ -15,8 +13,8 @@ class AbstractFeaturizer(ABC):
 
 @dataclass
 class AtomFeatures:
-    scalar: torch.Tensor  # shape: (num_atoms, num_features)
-    vector: torch.Tensor  # shape: (num_atoms, 3)
+    scalar: torch.Tensor
+    vector: torch.Tensor
 
 
 class AbstractAtomFeaturizer(AbstractFeaturizer):
@@ -27,8 +25,8 @@ class AbstractAtomFeaturizer(AbstractFeaturizer):
 
 @dataclass
 class BondFeatures:
-    scalar: torch.Tensor  # shape: (num_bonds, num_features)
-    bond_idxs: torch.Tensor  # shape: (num_bonds, 2)
+    scalar: torch.Tensor
+    bond_idxs: torch.Tensor
 
 
 class AbstractBondFeaturizer(AbstractFeaturizer):
@@ -39,8 +37,8 @@ class AbstractBondFeaturizer(AbstractFeaturizer):
 
 @dataclass
 class FragmentFeatures:
-    scalar: torch.Tensor  # shape: (num_frags, num_features)
-    vector: torch.Tensor  # shape: (num_frags, 3)
+    scalar: torch.Tensor
+    vector: torch.Tensor
 
     fragments: list[list[int]]
     fragment_labels: torch.Tensor
@@ -54,8 +52,8 @@ class AbstractFragFeaturizer(AbstractFeaturizer):
 
 @dataclass
 class MolFeatures:
-    scalar: torch.Tensor  # shape: (num_features,)
-    vector: torch.Tensor  # shape: (3,)
+    scalar: torch.Tensor
+    vector: torch.Tensor
 
 
 class AbstractMolFeaturizer(AbstractFeaturizer):

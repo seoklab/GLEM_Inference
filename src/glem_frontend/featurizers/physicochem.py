@@ -1,5 +1,3 @@
-"""Descriptor name -> RDKit function, for the molecule-level descriptor tensor."""
-
 from rdkit.Chem import Descriptors
 from rdkit.Chem.rdMolDescriptors import (
     CalcAsphericity,

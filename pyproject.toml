@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "glem-inference"
-version = "0.2.0"
-description = "GLEM-L and GLEM-X molecular embeddings with bundled frozen weights"
+version = "0.2.1"
+description = "GLEM-L and GLEM-X molecular embeddings"
 readme = "README.md"
 requires-python = ">=3.10,<3.11"
 license-files = ["NOTICE", "LICENSE-APACHE-2.0.txt"]
@@ -15,10 +15,6 @@ dependencies = [
   "numpy==1.26.4",
   "networkx==3.4.2",
   "PyYAML==6.0.3",
-]
-
-[project.optional-dependencies]
-glemx = [
   "gmol-base==0.1.0b5",
   "nurikit==0.1.0b3",
   "gemmi==0.7.5",
@@ -48,6 +44,3 @@ namespaces = false
 glem_l = ["artifacts/*.pt", "artifacts/*.json"]
 glem_frontend = ["data/*.yml"]
 glem_x = ["artifacts/*.pt", "artifacts/*.json", "data/*.json.gz"]
-
-[tool.pytest.ini_options]
-testpaths = ["tests"]

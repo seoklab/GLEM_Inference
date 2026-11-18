@@ -1,5 +1,3 @@
-"""Command-line molecule embeddings (GLEM-L or GLEM-X) saved as a numeric NumPy array."""
-
 from __future__ import annotations
 
 import argparse
@@ -18,7 +16,9 @@ def _positive_int(value: str) -> int:
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="glem-embed", description=__doc__)
+    parser = argparse.ArgumentParser(
+        prog="glem-embed", description="Embed molecules with GLEM-L or GLEM-X and save the vectors as a .npy file."
+    )
     parser.add_argument("--model", choices=("glem-l", "glem-x"), default="glem-l", help="Model (default: glem-l)")
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--smiles", nargs="+", help="SMILES strings in output order")

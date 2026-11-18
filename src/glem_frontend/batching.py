@@ -1,5 +1,3 @@
-"""Batching: per-molecule graphs and metadata -> the 36 flat network input tensors."""
-
 from __future__ import annotations
 
 from collections import OrderedDict
@@ -15,13 +13,12 @@ from .graph import HierGraph, MolMetadata
 
 @dataclass
 class MolBatchInfo:
-    """What the front end knows about a batch besides the network inputs."""
 
-    atom_counts: Tensor  # shape: (B,), heavy atoms per molecule
-    frag_counts: Tensor  # shape: (B,), fragments per molecule
-    smiles: list[str]  # canonical SMILES per molecule
-    frag_smiles: list[list[str]]  # fragment SMILES per molecule
-    fragments: list[list[list[int]]]  # atom indices of each fragment, per molecule
+    atom_counts: Tensor
+    frag_counts: Tensor
+    smiles: list[str]
+    frag_smiles: list[list[str]]
+    fragments: list[list[list[int]]]
 
     @property
     def num_molecules(self) -> int:
@@ -34,11 +31,6 @@ class MolBatchInfo:
 
 
 def collate_graphs(graphs: list[HierGraph]) -> "OrderedDict[str, Tensor]":
-    """Concatenate graphs into one disjoint graph with a node-to-molecule vector.
-
-    Edge indices are shifted by the number of nodes that come before each
-    graph. Keys are GRAPH_FIELDS.
-    """
     node_counts = [g.num_nodes for g in graphs]
     edge_index, offset = [], 0
     for g, n in zip(graphs, node_counts):
@@ -61,7 +53,6 @@ def collate_graphs(graphs: list[HierGraph]) -> "OrderedDict[str, Tensor]":
 def _pad_and_stack_cost_matrices(
     matrices: list[Tensor], padded_L: int
 ) -> Tensor:
-    """Zero-pad square matrices to (padded_L, padded_L) and stack them."""
     padded = []
     for mtx in matrices:
         pad_size = padded_L - mtx.shape[0]
@@ -73,7 +64,6 @@ def _pad_and_stack_cost_matrices(
 def _precompute_frag_label_indices(
     batch_metadata: list[MolMetadata],
 ) -> tuple[Tensor, Tensor]:
-    """Batch-wide node numbers of the fragment nodes, and their labels."""
     indices = []
     labels = []
     offset = 0
@@ -82,7 +72,7 @@ def _precompute_frag_label_indices(
         end = start + md.num_frags
         indices.append(torch.arange(start, end))
         labels.append(md.fragment_labels)
-        offset = end + 1  # +1 for mol node
+        offset = end + 1
 
     return torch.cat(indices), torch.cat(labels)
 
@@ -91,11 +81,6 @@ def _precompute_atom_edge_linear_idx(
     batch_metadata: list[MolMetadata],
     max_atoms: int,
 ) -> Tensor:
-    """Index of each directed bond edge in a flattened (B, max_atoms, max_atoms) tensor.
-
-    The order matches the graph's bond edges: (u->v, v->u) per bond, molecule
-    after molecule.
-    """
     if max_atoms <= 0:
         return torch.empty((0,), dtype=torch.long)
 
@@ -127,12 +112,6 @@ def _precompute_frag2atom_indices(
     batch_metadata: list[MolMetadata],
     max_frags: int,
 ) -> "OrderedDict[str, Tensor]":
-    """Fragment membership of atoms, and atom pairs inside and across fragments.
-
-    Group ids encode max_frags: molecule * max_frags + fragment for pairs
-    inside a fragment, molecule * max_frags**2 + fi * max_frags + fj (fi < fj)
-    for pairs across two fragments.
-    """
     batch_indices_l, frag_indices_l, atom_indices_l = [], [], []
 
     frag_atom_counts = torch.zeros(
@@ -316,12 +295,6 @@ def build_flat_inputs(
     batch_2D_metadata: list[MolMetadata],
     batch_3D_metadata: list[MolMetadata],
 ) -> tuple["OrderedDict[str, Tensor]", MolBatchInfo]:
-    """Batch per-molecule graphs and metadata into the 36 flat input tensors.
-
-    Returns CPU tensors keyed by INPUT_NAMES in contract order, plus a
-    MolBatchInfo. Several index tensors encode the padded sizes of this batch,
-    so flat inputs of two batches cannot be concatenated.
-    """
     if not batch_2D_metadata:
         raise ValueError("Cannot build network inputs from zero molecules.")
 
@@ -343,7 +316,6 @@ def build_flat_inputs(
     max_atoms = max(md.num_atoms for md in batch_2D_metadata)
     max_frags = max(md.num_frags for md in batch_2D_metadata)
 
-    # Node numbers of atom and fragment nodes in the batched graph.
     num_atoms_list = [md.num_atoms for md in batch_3D_metadata]
     num_frags_list = [md.num_frags for md in batch_3D_metadata]
     hier_atom_idx, hier_frag_idx = [], []

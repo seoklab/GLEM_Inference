@@ -1,5 +1,3 @@
-"""Per-molecule graph construction: atoms, fragments and one molecule node in one graph."""
-
 from dataclasses import dataclass
 
 import networkx as nx
@@ -19,7 +17,6 @@ from .featurizers.base import (
 
 
 def bond_path_cost(mol: Chem.Mol) -> Tensor:
-    """Matrix of shortest bond-path costs between atoms; 1024 where no path exists."""
 
     def bond2cost(bond: Chem.Bond) -> int:
         bt = bond.GetBondType()
@@ -49,11 +46,6 @@ def bond_path_cost(mol: Chem.Mol) -> Tensor:
 
 
 def _frag_path_cost(frag_num_atoms: list[int]) -> Tensor:
-    """Matrix of path costs between fragments, from their atom counts.
-
-    Every fragment pair is linked with weight (atoms in i + atoms in j); the
-    result is the shortest path over those links.
-    """
     num_frag = len(frag_num_atoms)
     frag_num_atoms_arr = np.array(frag_num_atoms)
     w_matrix = frag_num_atoms_arr[None, :] + frag_num_atoms_arr[:, None]
@@ -78,13 +70,12 @@ def _frag_path_cost(frag_num_atoms: list[int]) -> Tensor:
 
 @dataclass
 class HierGraph:
-    """One molecule's graph: atom nodes, then fragment nodes, then one molecule node."""
 
-    x: Tensor  # shape: (num_nodes, node_dim)
-    edge_index: Tensor  # shape: (2, num_directed_edges)
-    edge_attr: Tensor  # shape: (num_directed_edges, edge_dim)
-    pos: Tensor  # shape: (num_nodes, 3)
-    pos_enc: Tensor | None = None  # shape: (num_nodes, walk_length)
+    x: Tensor
+    edge_index: Tensor
+    edge_attr: Tensor
+    pos: Tensor
+    pos_enc: Tensor | None = None
 
     @property
     def num_nodes(self) -> int:
@@ -93,7 +84,6 @@ class HierGraph:
 
 @dataclass
 class MolMetadata:
-    """Per-molecule counts and index tensors needed to batch graphs."""
 
     num_atoms: int
     num_frags: int
@@ -102,21 +92,15 @@ class MolMetadata:
     smiles: str
     frag_smiles: list[str]
     fragments: list[list[int]]
-    map_atom2frag: Tensor  # shape: (num_atoms, 2), columns: atom, fragment node
-    fragment_labels: Tensor  # shape: (num_frags,)
-    physicochem: Tensor  # shape: (num_descriptors,)
+    map_atom2frag: Tensor
+    fragment_labels: Tensor
+    physicochem: Tensor
 
-    atom_path_cost: Tensor  # shape: (num_atoms, num_atoms)
-    frag_path_cost: Tensor  # shape: (num_frags, num_frags)
+    atom_path_cost: Tensor
+    frag_path_cost: Tensor
 
 
 class MolToHierGraph:
-    """Builds the graph and metadata of one molecule from four featurizers.
-
-    Node features are laid out as [atom features | fragment features | one
-    zero column | one-hot node type]; edge features as [bond features |
-    one-hot edge type]. Every undirected edge becomes two directed edges.
-    """
 
     def __init__(
         self,
@@ -130,7 +114,6 @@ class MolToHierGraph:
         self.frag_featurizer = frag_featurizer
         self.mol_featurizer = mol_featurizer
 
-        # [atom features] + [fragment features] + 1 + one hot [atom, fragment, mol]
         self.node_dim = sum(
             [
                 self.atom_featurizer.num_features(),
@@ -139,7 +122,6 @@ class MolToHierGraph:
             ],
             3,
         )
-        # [bond_features] + one hot [bond, atom_to_fragment, atom_to_mol, fragment_to_mol]
         self.edge_dim = self.bond_featurizer.num_features() + 4
 
     def __call__(self, mol: Chem.Mol) -> tuple[HierGraph, MolMetadata]:
@@ -184,7 +166,6 @@ class MolToHierGraph:
             dtype=torch.long,
         )
 
-        # shape: (V, CV)
         x = initialize_feature(
             len(atom_features) + len(frag_features) + 1,
             self.node_dim,
@@ -202,13 +183,11 @@ class MolToHierGraph:
 
         x[mol_idx, -1] = 1
 
-        # shape: (2, E)
         undir_edge_index = torch.cat(
             [bond_idxs, atom_to_fragment, atom_to_mol, fragment_to_mol]
         )
         undir_edge_index = undir_edge_index.T.contiguous()
 
-        # shape: (E, CE)
         edge_attr = initialize_feature(
             undir_edge_index.shape[1], self.edge_dim
         )
@@ -227,7 +206,6 @@ class MolToHierGraph:
             len(bond_idxs) + len(atom_to_fragment) + len(atom_to_mol) :, -1
         ] = 1
 
-        # Directed edges in pairs (u->v, v->u), ordered by edge type.
         edge_index = torch.zeros(
             2, undir_edge_index.shape[1] * 2, dtype=torch.int64
         )

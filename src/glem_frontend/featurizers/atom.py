@@ -1,5 +1,3 @@
-"""Atom featurizers for the 2-D and the 3-D graph."""
-
 import math
 from pathlib import Path
 
@@ -21,13 +19,12 @@ def get_chirality(atom: Chem.Atom) -> int:
             return 1
         elif chirality == "S":
             return 2
-        else:  # None
+        else:
             return 0
     return 0
 
 
 def get_partial_charge(atom: Atom) -> float:
-    """Returns the Gasteiger partial charge if available, otherwise 0"""
     if atom.HasProp("_GasteigerCharge"):
         charge = atom.GetDoubleProp("_GasteigerCharge")
         if math.isnan(charge) or math.isinf(charge):
@@ -38,7 +35,6 @@ def get_partial_charge(atom: Atom) -> float:
 
 
 class BaselineAtomFeaturizer(AbstractAtomFeaturizer):
-    """One-hot element, hydrogen count, chirality and valence; positions are zero."""
 
     def __init__(self, vocab_path: Path):
         self.vocab = AtomVocab.load(vocab_path)
@@ -79,13 +75,11 @@ class BaselineAtomFeaturizer(AbstractAtomFeaturizer):
 
 
 class Atom3DFeaturizer(AbstractAtomFeaturizer):
-    """Like the 2-D featurizer plus the Gasteiger charge; positions come from the conformer."""
 
     def __init__(self, vocab_path: Path):
         self.vocab = AtomVocab.load(vocab_path)
 
     def features(self, mol: Chem.Mol) -> AtomFeatures:
-        # The molecule must be sanitized before this call.
         AllChem.ComputeGasteigerCharges(mol)
         try:
             Chem.AssignCIPLabels(mol)

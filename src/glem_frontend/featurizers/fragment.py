@@ -1,5 +1,3 @@
-"""Fragment featurizers for the 2-D and the 3-D graph."""
-
 import torch
 from rdkit import Chem
 from rdkit.Chem import AllChem, Descriptors
@@ -12,11 +10,6 @@ __all__ = ["BaselineFragFeaturizer", "Frag3DFeaturizer"]
 
 
 def _fragment_scalar(fp_generator, mol: Chem.Mol, frag: list[int], output: torch.Tensor) -> None:
-    """Write the exact mass and Morgan fingerprint of one fragment into output.
-
-    The fragment is written as aromatic (non-Kekule) SMILES and re-read with
-    every sanitization step except kekulization.
-    """
     frag_smi = Chem.MolFragmentToSmiles(mol, frag, kekuleSmiles=False)
     frag_mol = smi2mol(frag_smi, sanitize=False)
     flags = Chem.SanitizeFlags.SANITIZE_ALL ^ Chem.SanitizeFlags.SANITIZE_KEKULIZE
@@ -29,7 +22,6 @@ def _fragment_scalar(fp_generator, mol: Chem.Mol, frag: list[int], output: torch
 
 
 class BaselineFragFeaturizer(AbstractFragFeaturizer):
-    """Exact mass and Morgan fingerprint of each fragment; positions are zero."""
 
     def __init__(self, mol_fragment: AbstractMolFragment, fp_dim: int = 1024):
         self.decomposer = mol_fragment
@@ -60,7 +52,6 @@ class BaselineFragFeaturizer(AbstractFragFeaturizer):
 
 
 class Frag3DFeaturizer(AbstractFragFeaturizer):
-    """Exact mass and Morgan fingerprint of each fragment; position is the mean atom position."""
 
     def __init__(
         self,

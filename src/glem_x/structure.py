@@ -1,10 +1,3 @@
-"""mmCIF input for GLEM-X: parse with gmol-base, pick the target ligand and build its complex.
-
-embed_cif takes the target from the file by label_asym_id. embed_structure
-takes it from a separate SDF or RDKit Mol in the structure's frame and first
-removes problem chains and atoms from the structure. PDB files are refused.
-"""
-
 from __future__ import annotations
 
 import tempfile
@@ -29,12 +22,10 @@ _PDB_SUFFIXES = (".pdb", ".ent", ".pdb.gz", ".ent.gz")
 
 
 def load_ccd(path: str | Path) -> dict:
-    """Chemical Component Dictionary from a gzipped gmol-base JSON file."""
     return load_ccd_dict_json(Path(path))
 
 
 def _check_mmcif_path(path: Path) -> Path:
-    """Return path if it names an existing mmCIF file; refuse PDB files."""
     if path.name.lower().endswith(_PDB_SUFFIXES):
         raise ValueError(
             f"{path.name}: PDB files are not supported; convert the structure to mmCIF "
@@ -46,7 +37,6 @@ def _check_mmcif_path(path: Path) -> Path:
 
 
 def _read_mmcif(path: Path):
-    """gmol-base metadata of an mmCIF file; a .gz file is decompressed to a temporary copy first."""
     if path.suffix.lower() != ".gz":
         return load_mmcif_single(path)
     import gzip
@@ -60,7 +50,6 @@ def _read_mmcif(path: Path):
 
 
 def _pdb_id(path: Path) -> str:
-    """File name without .cif / .mmcif / .gz suffixes."""
     name = path.name
     for suffix in (".gz", ".cif", ".mmcif"):
         if name.lower().endswith(suffix):
@@ -77,11 +66,6 @@ def complex_from_cif(
     threshold_dist: float = 7.0,
     max_context: int | None = 48,
 ) -> ComplexMembers:
-    """Complex around the ligand with label_asym_id target_chain_id in an mmCIF file.
-
-    A chain id also matches "<id>_<n>" copies. target_comp_id only appears in
-    the error message. Ligands without coordinates and water are not context.
-    """
     cif_path = _check_mmcif_path(Path(cif_path))
     metadata = _read_mmcif(cif_path)
     assemblies = mmcif_assemblies(metadata, ccd)
@@ -135,7 +119,6 @@ def complex_from_cif(
 
 
 def read_target_ligand(target) -> Chem.Mol:
-    """Target ligand as a Mol with a conformer: the first record of an SDF file, or a Mol as given."""
     if isinstance(target, Chem.Mol):
         mol = Chem.Mol(target)
     else:
@@ -158,11 +141,6 @@ def complex_from_structure(
     threshold_dist: float = 7.0,
     max_context: int | None = 48,
 ) -> ComplexMembers:
-    """Complex around an external ligand placed in the frame of an mmCIF structure without it.
-
-    Chains with too few resolved residues, water, unknown chains, clashing
-    chains, atoms missing from the CCD and leaving atoms are removed first.
-    """
     path = _check_mmcif_path(Path(structure_path))
     metadata = _read_mmcif(path)
     assemblies = mmcif_assemblies(metadata, ccd)

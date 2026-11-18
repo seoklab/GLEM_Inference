@@ -1,5 +1,3 @@
-"""BRICS fragmentation of a molecule into atom-index groups with vocabulary labels."""
-
 from abc import ABC, abstractmethod
 from pathlib import Path
 
@@ -28,7 +26,6 @@ class AbstractMolFragment(ABC):
 
 
 def fragments_atomidx(mol: Chem.Mol, break_atomidx: list[tuple[int, int]]):
-    """Sorted atom indices of each connected piece after removing the given bonds."""
     n_atoms = mol.GetNumAtoms()
 
     graph = nx.Graph()
@@ -43,7 +40,6 @@ def fragments_atomidx(mol: Chem.Mol, break_atomidx: list[tuple[int, int]]):
 
 
 class BricsFragmentation(AbstractMolFragment):
-    """Splits a molecule at its BRICS bonds and labels each piece by its SMILES."""
 
     def __init__(self, vocab_path: Path) -> None:
         super().__init__()

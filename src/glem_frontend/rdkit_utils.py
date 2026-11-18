@@ -1,5 +1,4 @@
-"""RDKit helpers: SMILES parsing and conformer generation."""
-
+# smi2mol and generate_conformer are adapted and modified from gmol-base (Apache-2.0); see NOTICE.
 from __future__ import annotations
 
 import logging
@@ -15,7 +14,6 @@ def smi2mol(
     kekuilze: bool = False,
     sanitize: bool = True,
 ) -> Chem.Mol:
-    """Parse a SMILES string; raise ValueError when RDKit rejects it."""
     m = Chem.MolFromSmiles(smiles, sanitize=sanitize)
     if m is None:
         raise ValueError(f"Fail to convert smiles ({smiles}) to RDKit Mol.")
@@ -30,11 +28,6 @@ def generate_conformer(
     optimize_iters: int = 500,
     ignore_failures: bool = True,
 ) -> Chem.Mol:
-    """Generate one unseeded ETKDGv3 + MMFF94s conformer.
-
-    Returns a copy without hydrogens and with stereochemistry assigned from
-    3-D. With ignore_failures=True a failure returns a copy of the input.
-    """
     orig_m = Chem.Mol(mol)
 
     try:
@@ -85,12 +78,6 @@ def generate_conformer(
 def generate_conformer_seeded(
     mol: Chem.Mol, conformer_seed: int | None = None
 ) -> Chem.Mol:
-    """Generate one ETKDGv3 + MMFF94s conformer, optionally seeded.
-
-    conformer_seed=None draws from RDKit's process-global random stream, so
-    the conformer then depends on what was embedded before. Raises ValueError
-    when embedding fails even with random coordinates.
-    """
     if conformer_seed is None:
         return generate_conformer(mol, ignore_failures=False)
 

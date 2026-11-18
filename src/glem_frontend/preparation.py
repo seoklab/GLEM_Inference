@@ -1,5 +1,3 @@
-"""Input preparation: SMILES, structure files or RDKit Mol objects -> flat network inputs."""
-
 from __future__ import annotations
 
 import gzip
@@ -52,7 +50,6 @@ _DEFAULT_PHYSICHEM_PROPS = [
 
 @dataclass
 class PreparedMolecule:
-    """Graphs and metadata of one molecule, before batching."""
 
     graph_2d: HierGraph
     graph_3d: HierGraph
@@ -62,7 +59,6 @@ class PreparedMolecule:
 
 @dataclass
 class PreparedBatch:
-    """The 36 flat network input tensors of one batch, plus batch information."""
 
     flat_inputs: "OrderedDict[str, Tensor]"
     info: MolBatchInfo
@@ -75,15 +71,10 @@ class PreparedBatch:
         return self
 
     def as_tuple(self) -> tuple[Tensor, ...]:
-        """The input tensors in positional order."""
         return tuple(self.flat_inputs[name] for name in INPUT_NAMES)
 
 
 def default_vocab_paths() -> tuple[Path, Path, Path]:
-    """Return the packaged (atom, bond, fragment) vocabulary paths.
-
-    Raises FileNotFoundError when a packaged vocabulary file is missing.
-    """
     paths = (DEFAULT_ATOM_VOCAB, DEFAULT_BOND_VOCAB, DEFAULT_FRAG_VOCAB)
     missing = [str(p) for p in paths if not p.is_file()]
     if missing:
@@ -104,11 +95,6 @@ def build_graph_converters(
     frag_fp_dim: int = 512,
     walk_length: int = 20,
 ) -> tuple[MolToHierGraph, MolToHierGraph, RandomWalkPE]:
-    """Build the 2-D and 3-D graph builders and the positional-encoding transform.
-
-    The defaults (16 descriptors, 512-bit fragment fingerprints, walk length
-    20) are the ones the network expects.
-    """
     av = Path(atom_vocab_path)
     bv = Path(bond_vocab_path)
     fv = Path(frag_vocab_path)
@@ -134,12 +120,6 @@ def build_graph_converters(
 
 
 def _read_mol2_records(text: str) -> list[Chem.Mol | None]:
-    """Parse every @<TRIPOS>MOLECULE record of a mol2 text.
-
-    Returns one entry per record in file order, None where RDKit rejected
-    the record.
-    """
-    # ``^`` stops a tag inside a name from splitting; element 0 is header.
     at_tag = r"^(?=@<TRIPOS>MOLECULE)"
     blocks = re.split(at_tag, text, flags=re.MULTILINE)
     if blocks and not blocks[0].startswith("@<TRIPOS>MOLECULE"):
@@ -150,11 +130,6 @@ def _read_mol2_records(text: str) -> list[Chem.Mol | None]:
 
 
 def _derived_records(mols: list[Chem.Mol]) -> list[int]:
-    """Indices of molecules that carry an unpaired electron.
-
-    RDKit adds one when it has to resolve an unfilled valence, as in a
-    hydrogen-stripped file. A heuristic: it also fires on a genuine radical.
-    """
     return [
         i
         for i, mol in enumerate(mols)
@@ -163,13 +138,6 @@ def _derived_records(mols: list[Chem.Mol]) -> list[int]:
 
 
 def read_mol_file(path: str | Path, *, strict: bool = False) -> list[Chem.Mol]:
-    """Read every record of a .sdf / .sd / .mol / .mol2 file (optionally .gz).
-
-    Unparsable records are skipped with a warning. strict=True also skips
-    records flagged by _derived_records instead of only warning about them.
-    Raises FileNotFoundError for a missing file and ValueError for an
-    unsupported extension or when no record survives.
-    """
     path = Path(path)
     if not path.is_file():
         raise FileNotFoundError(f"Structure file not found: {path}")
@@ -201,7 +169,6 @@ def read_mol_file(path: str | Path, *, strict: bool = False) -> list[Chem.Mol]:
             records = list(
                 Chem.SDMolSupplier(str(path), removeHs=True, sanitize=True)
             )
-    # A corrupt gzip raises decode errors on mol2, SystemError on SDF.
     except (
         OSError,
         EOFError,
@@ -242,12 +209,6 @@ def read_mol_file(path: str | Path, *, strict: bool = False) -> list[Chem.Mol]:
 
 
 class InputPreparator:
-    """Converts SMILES, structure files or RDKit Mol objects into network inputs.
-
-    conformer_seed and strict are defaults that each call can override.
-    use_conf_gen=False zeroes the 3-D graph's node features, positions and
-    edge features; use_physichem=False zeroes the descriptor tensor.
-    """
 
     def __init__(
         self,
@@ -270,7 +231,6 @@ class InputPreparator:
     def _make_conformer(
         self, mol: Chem.Mol, conformer_seed: int | None = None
     ) -> Chem.Mol:
-        """Overrides ``self.conformer_seed`` when given."""
         return generate_conformer_seeded(
             mol,
             self.conformer_seed if conformer_seed is None else conformer_seed,
@@ -283,11 +243,6 @@ class InputPreparator:
         conformer_seed: int | None = None,
         strict: bool | None = None,
     ) -> list[Chem.Mol]:
-        """Convert one input to RDKit Mol objects that carry a 3-D conformer.
-
-        A structure file may hold several records; SMILES and Mol inputs
-        always give one element.
-        """
         if input_type == "mol":
             mol = Chem.Mol(inp)
             if any(atom.GetAtomicNum() == 1 for atom in mol.GetAtoms()):
@@ -311,7 +266,6 @@ class InputPreparator:
         )
 
     def mol_to_graphs(self, mol: Chem.Mol) -> PreparedMolecule:
-        """Build the 2-D and 3-D graphs and metadata of one molecule."""
         hier_g_2d, metadata_2d = self.mol2graph2D(mol)
         hier_g_3d, metadata_3d = self.mol2graph3D(mol)
 
@@ -334,11 +288,6 @@ class InputPreparator:
         conformer_seed: int | None = None,
         strict: bool | None = None,
     ) -> list[PreparedMolecule]:
-        """Featurize every molecule of ligands, in order, without batching.
-
-        input_type is "smiles", "sdf" (any file read_mol_file accepts) or
-        "mol". A multi-record file contributes one entry per record.
-        """
         molecules: list[PreparedMolecule] = []
         for lig in ligands:
             for mol in self._normalize_to_mols(
@@ -349,7 +298,6 @@ class InputPreparator:
 
     @staticmethod
     def collate(molecules: Sequence[PreparedMolecule]) -> PreparedBatch:
-        """Batch featurized molecules into the flat network inputs."""
         if any(
             m.graph_2d.pos_enc is None or m.graph_3d.pos_enc is None
             for m in molecules
@@ -373,12 +321,6 @@ class InputPreparator:
         conformer_seed: int | None = None,
         strict: bool | None = None,
     ) -> PreparedBatch:
-        """Featurize and batch ligands into one PreparedBatch.
-
-        Every molecule gets the same conformer seed, so a conformer does not
-        depend on its position. With input_type="sdf" the batch may hold more
-        molecules than ligands has elements, or fewer under strict.
-        """
         return self.collate(
             self.featurize_molecules(ligands, input_type, conformer_seed, strict)
         )

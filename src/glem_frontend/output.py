@@ -1,5 +1,3 @@
-"""Output types and the conversion from flat network outputs to embedding views."""
-
 from __future__ import annotations
 
 from collections import OrderedDict
@@ -27,11 +25,6 @@ def pool_atom_embedding(
     atom_node_mask: Tensor,
     pooling: str = "mean",
 ) -> Tensor:
-    """Aggregate atom embeddings (batch, max_atoms, dim) into (batch, dim).
-
-    atom_node_mask is the boolean valid-atom mask (batch, max_atoms);
-    pooling is "mean" or "sum".
-    """
     masked = atom_single * atom_node_mask.unsqueeze(-1)
     if pooling == "mean":
         denom = torch.sum(atom_node_mask, dim=1).unsqueeze(-1)
@@ -45,11 +38,6 @@ def pool_atom_embedding(
 
 @dataclass
 class LigandEmbedding:
-    """Ligand embeddings selected by a return_as mode.
-
-    mol is always set; the other fields are filled depending on the mode.
-    coord is set only by GLEM-X hierarchical views.
-    """
 
     mol: Tensor
     atom: Tensor | None = None
@@ -61,7 +49,6 @@ class LigandEmbedding:
 
 @dataclass
 class LigandForwardOutput:
-    """The 9 flat network outputs by name, plus the batch information."""
 
     emb_atom_single: Tensor
     emb_atom_pair: Tensor
@@ -78,11 +65,6 @@ class LigandForwardOutput:
 def as_flat_outputs(
     outputs: Mapping[str, Tensor] | Sequence[Tensor],
 ) -> "OrderedDict[str, Tensor]":
-    """Normalise network outputs to an ordered dict keyed by OUTPUT_NAMES.
-
-    Accepts a mapping that holds all 9 names or a sequence of 9 tensors in
-    contract order.
-    """
     if isinstance(outputs, Mapping):
         missing = [n for n in OUTPUT_NAMES if n not in outputs]
         if missing:
@@ -100,7 +82,6 @@ def pack_flat_outputs(
     outputs: Mapping[str, Tensor] | Sequence[Tensor],
     batch_metadata: MolBatchInfo | None = None,
 ) -> LigandForwardOutput:
-    """Wrap the 9 flat network outputs into a LigandForwardOutput."""
     flat = as_flat_outputs(outputs)
     return LigandForwardOutput(
         emb_atom_single=flat["emb_atom_single"],
@@ -121,11 +102,6 @@ def select_return(
     return_type: str = "mol",
     pooling: str | None = None,
 ) -> LigandEmbedding | LigandForwardOutput:
-    """Select the "mol", "atom", "frag", "hierarchical" or "raw" view.
-
-    pooling=None takes mol from the network's molecule vector; "mean" or
-    "sum" pools the atom embeddings instead. "raw" returns output unchanged.
-    """
     if return_type == "raw":
         return output
 

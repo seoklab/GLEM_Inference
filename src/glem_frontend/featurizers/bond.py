@@ -1,5 +1,3 @@
-"""Bond featurizers for the 2-D and the 3-D graph."""
-
 from pathlib import Path
 
 import torch
@@ -23,7 +21,6 @@ def stereo_to_num(stereo: Chem.BondStereo | None) -> int:
 
 
 class Bond2DFeaturizer(AbstractBondFeaturizer):
-    """One-hot bond type, aromatic flag and one-hot double-bond stereo."""
 
     def __init__(self, vocab_path: Path):
         self.vocab = BondVocab.load(vocab_path)
@@ -62,7 +59,6 @@ class Bond2DFeaturizer(AbstractBondFeaturizer):
 
 
 class Bond3DFeaturizer(AbstractBondFeaturizer):
-    """Like the 2-D featurizer plus the bond length read from the conformer."""
 
     def __init__(self, vocab_path: Path):
         self.vocab = BondVocab.load(vocab_path)

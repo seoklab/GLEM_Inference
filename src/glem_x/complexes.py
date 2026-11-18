@@ -1,10 +1,3 @@
-"""Complexes for GLEM-X: members, context selection and inter-molecular bonds.
-
-A complex is one target ligand followed by its context molecules: nearby
-polymer residues first, then nearby non-polymer ligands. Structure input is
-read with gmol-base, which this module imports; install the glemx extra.
-"""
-
 from __future__ import annotations
 
 from collections import defaultdict
@@ -24,10 +17,8 @@ from torch.nn import functional as F
 from glem_frontend.featurizers.bond import stereo_to_num
 from glem_frontend.graph import MolToHierGraph
 
-# Peptide or phosphodiester bonds longer than this (in Angstrom) are not added.
 MAX_BACKBONE_BOND_LENGTH = 2.2
 
-# Residue templates as CX SMILES with mmCIF atom names (atom_id) per atom.
 AA_RES_CXSMILES = {
     "ALA": "N[C@H](C=O)C |atomProp:0.atom_id.N:1.atom_id.CA:1.absolute_config.S:2.atom_id.C:3.atom_id.O:4.atom_id.CB|",
     "ARG": "N[C@H](C=O)CCCNC(N)=[NH2+] |atomProp:0.atom_id.N:1.atom_id.CA:1.absolute_config.S:2.atom_id.C:3.atom_id.O:4.atom_id.CB:5.atom_id.CG:6.atom_id.CD:7.atom_id.NE:8.atom_id.CZ:9.atom_id.NH1:10.atom_id.NH2|",
@@ -65,14 +56,12 @@ NUC_RES_CXSMILES = {
 RES_CXSMILES = AA_RES_CXSMILES | NUC_RES_CXSMILES
 RES_TEMPLATES = {name: Chem.MolFromSmiles(smi) for name, smi in RES_CXSMILES.items()}
 
-# gmol-base residue-type index -> residue name; "X" marks an unknown residue.
 RES_ORDER_TO_NAME = [
     *const.aa_restype_1to3.values(),
     "X",
     *const.rna_restype_1to3.values(),
     *const.dna_restype_1to3.values(),
 ]
-# Residue name -> mmCIF atom names in gmol-base's per-residue coordinate layout.
 RES_ATOM_ID_ORDER = (
     const.aa_restype_to_atom14
     | const.rna_restype_to_atom24
@@ -82,7 +71,6 @@ RES_ATOM_ID_ORDER = (
 
 @dataclass
 class Member:
-    """One molecule of a complex with its conformer; NaN coordinates mark unresolved atoms."""
 
     mol: Chem.Mol
     smiles: str
@@ -94,7 +82,6 @@ class Member:
 
 @dataclass
 class InputInterBond:
-    """A covalent bond between two members, named by mmCIF atom names."""
 
     src: Member
     src_atom_id: str
@@ -106,7 +93,6 @@ class InputInterBond:
 
     @classmethod
     def between(cls, src, src_atom_id, dst, dst_atom_id, bond_class, bond_order) -> "InputInterBond":
-        """Bond whose length is read from the two members' conformers; NaN if either atom is unresolved."""
         src_xyz = src.mol.GetConformer().GetAtomPosition(src.atom_id_to_atom_idx[src_atom_id])
         dst_xyz = dst.mol.GetConformer().GetAtomPosition(dst.atom_id_to_atom_idx[dst_atom_id])
         return cls(
@@ -122,7 +108,6 @@ class InputInterBond:
 
 @dataclass
 class StructureInput:
-    """Members read from one mmCIF assembly: ligands, polymer chains of residues, and covalent bonds."""
 
     ligands: list[Member]
     polymers: list[list[Member]]
@@ -132,10 +117,6 @@ class StructureInput:
 
 @dataclass
 class ComplexMembers:
-    """Selected members (target first) with complex-level bonds and nearest-atom edges.
-
-    Bonds and edges name atoms as (member index in the complex, atom index).
-    """
 
     members: list[Member]
     inter_bonds: list[tuple[tuple[int, int], tuple[int, int], Tensor]]
@@ -145,7 +126,6 @@ class ComplexMembers:
 
 
 def single_bond_attr(builder: MolToHierGraph, bond_type, is_aromatic: bool, bond_length: float, bond_stereo=None) -> Tensor:
-    """3-D edge feature of one bond outside any molecule graph (15 values for the packaged vocabulary)."""
     featurizer = builder.bond_featurizer
     size = len(featurizer.vocab)
     scalar = torch.zeros(featurizer.num_features(), dtype=torch.float32)
@@ -160,7 +140,6 @@ def single_bond_attr(builder: MolToHierGraph, bond_type, is_aromatic: bool, bond
 
 
 def conformer_from_atom_ids(mol: Chem.Mol, atom_ids, atom_coords) -> tuple[Chem.Mol, dict[str, int]]:
-    """Add a conformer placing each atom by its atom_id property; returns the Mol and atom_id -> index."""
     coord_index = {aid: idx for idx, aid in enumerate(atom_ids)}
     atom_id_to_idx: dict[str, int] = {}
     conformer = Chem.Conformer(mol.GetNumAtoms())
@@ -174,11 +153,6 @@ def conformer_from_atom_ids(mol: Chem.Mol, atom_ids, atom_coords) -> tuple[Chem.
 
 
 def structure_from_input(base_input, pdb_id: str = "") -> StructureInput:
-    """Members and covalent bonds from a gmol-base Input.
-
-    Ligands and residues whose coordinates are all NaN, and unknown residues,
-    are dropped. Bonds whose atoms cannot be found are skipped.
-    """
     ligands: list[Member] = []
     ligand_keys = []
     chains: list[list[Member]] = []
@@ -251,12 +225,10 @@ def structure_from_input(base_input, pdb_id: str = "") -> StructureInput:
 
 
 def _all_coords_nan(mol: Chem.Mol) -> bool:
-    """True when every coordinate of the Mol's conformer is NaN."""
     return bool(torch.isnan(torch.tensor(mol.GetConformer().GetPositions(), dtype=torch.float)).all())
 
 
 def drop_unresolved_residues(structure: StructureInput) -> StructureInput:
-    """Remove residues whose coordinates are all NaN."""
     structure.polymers = [
         [res for res in residues if not (res is None or res.mol is None or _all_coords_nan(res.mol))]
         for residues in structure.polymers
@@ -265,7 +237,6 @@ def drop_unresolved_residues(structure: StructureInput) -> StructureInput:
 
 
 def _polymer_coords(structure: StructureInput):
-    """Resolved residue atom coordinates (float32) and their (chain, residue, atom) indices."""
     coords_list, indices = [], []
     for chain_idx, residues in enumerate(structure.polymers):
         for res_idx, res in enumerate(residues):
@@ -281,7 +252,6 @@ def _polymer_coords(structure: StructureInput):
 
 
 def _ligand_coords(structure: StructureInput, target_ligand_idx: int):
-    """Target ligand, a k-d tree of its resolved atoms, and resolved atoms of fully resolved other ligands."""
     if not structure.ligands:
         raise ValueError("No ligands found")
     candidates, others = [], []
@@ -314,7 +284,6 @@ def _ligand_coords(structure: StructureInput, target_ligand_idx: int):
 
 
 def _nearest_pairs(coords, index, target_tree, target_atom_indices, threshold):
-    """Per molecule, its closest atom pair to the target within threshold: (distance, target atom, *index)."""
     found: dict = {}
     dist, tree_idx = target_tree.query(coords, k=1, distance_upper_bound=threshold)
     keep = np.where(np.isfinite(dist))[0]
@@ -333,12 +302,6 @@ def select_context(
     threshold_dist: float = 7.0,
     max_context: int | None = 48,
 ):
-    """Pick the residues and ligands within threshold_dist of the target and number them.
-
-    Keeps the max_context closest ones (residues before ligands at equal
-    distance). Returns the target, residues, ligands, nearest-atom edges and
-    backbone bonds between consecutive selected residues.
-    """
     target, target_tree, other_coords, other_index = _ligand_coords(structure, target_ligand_idx)
     target_atom_indices = np.delete(np.arange(target.mol.GetNumAtoms()), target.unresolved_atom_idxs)
     polymer_coords, polymer_index = _polymer_coords(structure)
@@ -400,7 +363,6 @@ def build_complex(
     threshold_dist: float = 7.0,
     max_context: int | None = 48,
 ) -> ComplexMembers:
-    """Select context around one ligand of a structure and attach inter-molecular bond features."""
     structure = drop_unresolved_residues(structure)
     target, residues, ligands, edges, backbone_bonds = select_context(
         structure, target_ligand_idx, threshold_dist, max_context
@@ -432,10 +394,6 @@ def build_complex(
 
 
 def filled_mol(member: Member) -> Chem.Mol:
-    """Copy of the member's Mol with unresolved atoms placed at the float32 centroid of resolved atoms.
-
-    Raises ValueError if the NaN atoms differ from unresolved_atom_idxs or no atom is resolved.
-    """
     mol = Chem.Mol(member.mol)
     conformer = mol.GetConformer()
     coords = torch.tensor(conformer.GetPositions(), dtype=torch.float, device="cpu")
